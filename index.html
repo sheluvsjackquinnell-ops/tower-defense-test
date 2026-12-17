@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html><head><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<style>body{margin:0;background:#111;color:#fff;font-family:sans-serif;text-align:center}
+canvas{background:#2a3b2a;touch-action:none;max-width:100%}button{font-size:18px;padding:10px 16px;margin:4px}</style></head>
+<body>
+<div id="hud"></div>
+<canvas id="c" width="360" height="360"></canvas><br>
+<button onclick="summon()">Summon (50)</button>
+<button onclick="startWave()">Next wave</button>
+<div id="msg">Summon, then tap a green tile to place</div>
+<script>
+const c=document.getElementById('c'),x=c.getContext('2d'),T=40;
+const path=[[0,2],[7,2],[7,6],[2,6],[2,8],[8,8]];
+const pts=path.map(p=>[p[0]*T+20,p[1]*T+20]);
+const pool=[
+{n:'Cursed Monk',e:'🧿',r:'Common',d:8,rg:90,cd:40,w:60},
+{n:'Shadow Genin',e:'🥷',r:'Common',d:6,rg:110,cd:25,w:60},
+{n:'Striker Ace',e:'⚽',r:'Rare',d:20,rg:100,cd:45,w:25},
+{n:'Fox Spirit Kid',e:'🦊',r:'Epic',d:40,rg:120,cd:40,w:12},
+{n:'Void Sorcerer',e:'🌀',r:'Legendary',d:90,rg:140,cd:50,w:3}];
+let coins=100,hp=20,wave=0,enemies=[],towers=[],hand=[],sel=null,spawn=0,left=0,fr=0;
+function summon(){if(coins<50)return say('Not enough coins');coins-=50;
+let t=pool.reduce((a,b)=>a+b.w,0),r=Math.random()*t,p;
+for(p of pool){if((r-=p.w)<0)break}
+hand.push(p);sel=hand.length-1;say('Got '+p.r+' '+p.n+'! Tap a tile.')}
+function say(m){document.getElementById('msg').textContent=m}
+function startWave(){if(left>0||enemies.length)return;wave++;left=5+wave*3;spawn=0}
+c.addEventListener('pointerdown',e=>{const b=c.getBoundingClientRect(),
+gx=Math.floor((e.clientX-b.left)*360/b.width/T),gy=Math.floor((e.clientY-b.top)*360/b.height/T);
+if(sel===null||!hand[sel])return;
+if(onPath(gx,gy)||towers.some(t=>t.gx==gx&&t.gy==gy))return;
+towers.push({...hand[sel],gx,gy,t:0});hand.splice(sel,1);sel=hand.length?0:null});
+function onPath(gx,gy){for(let i=0;i<path.length-1;i++){let[a,b]=path[i],[cx,cy]=path[i+1];
+if(gx>=Math.min(a,cx)&&gx<=Math.max(a,cx)&&gy>=Math.min(b,cy)&&gy<=Math.max(b,cy))return true}return false}
+function loop(){fr++;
+if(left>0&&fr%40==0){enemies.push({i:0,x:pts[0][0],y:pts[0][1],hp:30+wave*15,m:30+wave*15});left--}
+for(const en of enemies){const tg=pts[en.i+1];if(!tg){en.dead=1;hp--;continue}
+const dx=tg[0]-en.x,dy=tg[1]-en.y,d=Math.hypot(dx,dy),s=1.2;
+if(d<s)en.i++;else{en.x+=dx/d*s;en.y+=dy/d*s}}
+for(const t of towers){t.t++;if(t.t<t.cd)continue;
+const px=t.gx*T+20,py=t.gy*T+20;
+const tgt=enemies.find(en=>!en.dead&&Math.hypot(en.x-px,en.y-py)<t.rg);
+if(tgt){tgt.hp-=t.d;t.t=0;t.fx=[tgt.x,tgt.y,6];
+if(tgt.hp<=0){tgt.dead=1;coins+=10}}}
+enemies=enemies.filter(e=>!e.dead);
+if(left==0&&!enemies.length&&wave>0&&fr%60==0&&!window.paid){window.paid=1;coins+=40+wave*10}
+if(left>0)window.paid=0;
+if(hp<=0){say('Game over! Refresh to retry');return}
+draw();requestAnimationFrame(loop)}
+function draw(){x.clearRect(0,0,360,360);x.fillStyle='#6b5a3a';
+for(let i=0;i<path.length-1;i++){let[a,b]=path[i],[d,f]=path[i+1];
+x.fillRect(Math.min(a,d)*T,Math.min(b,f)*T,(Math.abs(d-a)+1)*T,(Math.abs(f-b)+1)*T)}
+x.font='28px serif';x.textAlign='center';x.textBaseline='middle';
+for(const t of towers){x.fillText(t.e,t.gx*T+20,t.gy*T+20);
+if(t.fx&&t.fx[2]-->0){x.strokeStyle='yellow';x.beginPath();x.moveTo(t.gx*T+20,t.gy*T+20);x.lineTo(t.fx[0],t.fx[1]);x.stroke()}}
+for(const en of enemies){x.fillText('👹',en.x,en.y);x.fillStyle='red';x.fillRect(en.x-15,en.y-22,30*en.hp/en.m,4)}
+document.getElementById('hud').textContent='Coins '+coins+'  Lives '+hp+'  Wave '+wave+'  In hand '+hand.length}
+loop();
+</script></body></html>
